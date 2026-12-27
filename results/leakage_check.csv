@@ -1,0 +1,17 @@
+split,scaler_fitted_on,model,test_class_1,accuracy,class_1_recall,roc_auc
+random,all samples (leak),Random Forest,16,0.900709219858156,0.1875,0.49650000000000005
+random,all samples (leak),Neural Network,16,0.8936170212765957,0.25,0.5685
+random,all samples (leak),SVM,16,0.8439716312056738,0.25,0.5935
+random,all samples (leak),Gradient Boosting,16,0.8936170212765957,0.1875,0.5499999999999999
+random,training samples only,Random Forest,16,0.900709219858156,0.1875,0.49650000000000005
+random,training samples only,Neural Network,16,0.8936170212765957,0.25,0.5725
+random,training samples only,SVM,16,0.8439716312056738,0.25,0.5900000000000001
+random,training samples only,Gradient Boosting,16,0.8936170212765957,0.1875,0.5499999999999999
+stratified,all samples (leak),Random Forest,19,0.8936170212765957,0.21052631578947367,0.6406384814495254
+stratified,all samples (leak),Neural Network,19,0.8652482269503546,0.3157894736842105,0.5806729939603106
+stratified,all samples (leak),SVM,19,0.8297872340425532,0.3684210526315789,0.6643658326143227
+stratified,all samples (leak),Gradient Boosting,19,0.8865248226950354,0.3684210526315789,0.6561691113028473
+stratified,training samples only,Random Forest,19,0.8936170212765957,0.21052631578947367,0.6397756686798964
+stratified,training samples only,Neural Network,19,0.8794326241134752,0.3157894736842105,0.5845556514236411
+stratified,training samples only,SVM,19,0.8297872340425532,0.3684210526315789,0.6699741156169112
+stratified,training samples only,Gradient Boosting,19,0.8865248226950354,0.3684210526315789,0.6561691113028473
