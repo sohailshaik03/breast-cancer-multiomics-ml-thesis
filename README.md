@@ -20,6 +20,8 @@ The re-analysis also showed that high accuracy hides weak performance on the rar
 | --- | --- |
 | `BRCA.py` | Current, leakage-corrected analysis (2026) |
 | `results/` | Metrics, run log and figures from `BRCA.py` |
+| `leakage_check.py` | Runs every combination of split and scaler fit, to separate the effect of each 2026 correction |
+| `results/leakage_check.csv` | Output of `leakage_check.py` for all four models |
 | `original-2024/BRCA_2024.py` | Original thesis script, as run on Kaggle in 2024 |
 | `original-2024/results/` | Metrics, run log and figures from the original script |
 | `data.csv` | Feature matrix and `vital.status` labels |
@@ -36,7 +38,14 @@ A public TCGA-derived breast cancer dataset distributed on Kaggle (`brca-multiom
 | 0 | 611 | 86.7% |
 | 1 | 94 | 13.3% |
 
-Features fall into four blocks by prefix: `rs_` (604), `cn_` (860), `mu_` (249) and `pp_` (223). The file has no data dictionary, so the blocks are not formally defined here.
+Features fall into four blocks by prefix. The Kaggle file has no data dictionary, so the meanings below are read from the column names (gene or antibody names after the prefix) and from the values in each block.
+
+| Prefix | Columns | Values in the file | Data type |
+| --- | ---: | --- | --- |
+| `rs_` | 604 | Continuous, 0 to 21 | RNA-seq gene expression, on a log scale |
+| `cn_` | 860 | Whole numbers from −2 to 2 | Gene copy number, from −2 (deep deletion) to 2 (amplification) |
+| `mu_` | 249 | 0 or 1 | Somatic mutation in the gene (1 = mutated) |
+| `pp_` | 223 | Continuous, about −6 to 7 | Protein level from a reverse-phase protein array (RPPA), named by antibody |
 
 ## Original thesis results and the 2026 correction
 
@@ -68,6 +77,21 @@ Accuracy is misleading here. In the 2024 test set, 125 of 141 patients were clas
 
 The more informative measures are class-1 recall, F1-score and ROC-AUC, all reported in `results/model_metrics.csv`.
 
+### What each correction changed on its own
+
+`BRCA.py` made both corrections at once. `leakage_check.py` runs every combination of split and scaler fit, with the models, settings and random seed unchanged. Results for all four models are in `results/leakage_check.csv`.
+
+| Split | Scaler fitted on | Random Forest accuracy | Random Forest ROC-AUC | Neural network accuracy |
+| --- | --- | ---: | ---: | ---: |
+| Random (as in 2024) | All 705 samples (leak) | 90.07% | 0.497 | 89.36% |
+| Random | Training samples only | 90.07% | 0.497 | 89.36% |
+| Stratified | All 705 samples (leak) | 89.36% | 0.641 | 86.52% |
+| Stratified (as in 2026) | Training samples only | 89.36% | 0.640 | 87.94% |
+
+- **The leak was real but small.** On the same split, fitting the scaler on the training samples only changed accuracy by at most 1.4 percentage points (the neural network on the stratified split) and ROC-AUC by at most 0.006, in any model. Standard scaling passes only each feature's mean and standard deviation from the test samples into training.
+- **The split mattered more.** Changing which patients were in the test set moved the Random Forest ROC-AUC from 0.50 to 0.64. A single test set of 141 patients is unstable, which is why repeated or nested stratified cross-validation is the better design.
+- **The 2024 numbers reproduce.** The first row matches the published 2024 accuracy of all four models. These figures come from a Linux run, so the Random Forest ROC-AUC on the 2026 setup is 0.640 rather than the published 0.656 (see the reproducibility check below), and the Gradient Boosting ROC-AUC on the 2024 setup is 0.550 against 0.562 from the original Kaggle run.
+
 ## Current results in full (2026)
 
 | Model | Accuracy | Class-1 precision | Class-1 recall | Class-1 F1 | ROC-AUC |
@@ -85,9 +109,18 @@ This dataset contains only breast cancer patients, labelled by vital status. It 
 
 A detection study would use, for example, TCGA-BRCA tumour samples with matched normal tissue, or a GEO cohort with healthy controls. A stronger prognosis study would use survival methods that account for follow-up time.
 
+## Methods not used
+
+The thesis text describes several methods as proposed or as general background. None of the following was run, in either version of the code:
+
+- **Cross-validation and hyperparameter tuning.** The 2024 script imports `GridSearchCV`, `cross_val_score` and `LassoCV` but never calls them. Every model uses fixed settings and one train/test split.
+- **Feature selection.** All 1,936 features go into every model; there is no Lasso, recursive feature elimination or other selection step.
+- **Model interpretation.** No SHAP, LIME or feature-importance analysis, so the project does not identify biomarkers.
+- **Other models and data.** No XGBoost (Gradient Boosting is scikit-learn's `GradientBoostingClassifier`), no raw TCGA files (only the preprocessed Kaggle matrix), no batch-effect check and no survival analysis.
+
 ## Limitations
 
-- **Single split.** Results come from one train/test split and may vary with a different split.
+- **Single split.** Results come from one train/test split and change with a different split; changing the split alone moved the Random Forest ROC-AUC from 0.50 to 0.64 (see above).
 - **High dimensionality.** There are 1,936 features for 705 samples, with no feature selection inside cross-validation, so overfitting is likely.
 - **Class imbalance.** No resampling, class weighting or threshold tuning was used.
 - **Outcome definition.** Vital status ignores follow-up time. Patients alive at last contact may still have an event later.
@@ -102,9 +135,10 @@ python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python BRCA.py | tee results/run.log
+python leakage_check.py
 ```
 
-`BRCA.py` reads `data.csv` from the repository folder and writes the metrics table and figures to `results/`. It prints the classification reports and confusion matrices; the `tee` command saves that output as `results/run.log`. The original script, `original-2024/BRCA_2024.py`, reads the Kaggle input path and must be run on Kaggle or with that path changed.
+`BRCA.py` reads `data.csv` from the repository folder and writes the metrics table and figures to `results/`. `leakage_check.py` writes `results/leakage_check.csv` and takes about a minute. It prints the classification reports and confusion matrices; the `tee` command saves that output as `results/run.log`. The original script, `original-2024/BRCA_2024.py`, reads the Kaggle input path and must be run on Kaggle or with that path changed.
 
 Original Kaggle notebook: https://www.kaggle.com/code/shaiksohaik03/brca-multi-omics-model/notebook
 
